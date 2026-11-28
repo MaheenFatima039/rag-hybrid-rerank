@@ -50,7 +50,7 @@ flowchart TB
 | **3b. Dense index** | Sentence-Transformers embeddings (normalised), searched by cosine similarity. | `src/hybrid_rag/dense.py` |
 | **4. Fusion** | **Reciprocal Rank Fusion**: `RRF(d) = Σ 1/(k + rank)` with k = 60. It merges the rankings without calibrating their very different score scales. | `src/hybrid_rag/fusion.py` |
 | **5. Rerank** | **Cross-encoder** `cross-encoder/ms-marco-MiniLM-L-6-v2` scores each (question, passage) pair jointly for the top 20 fused candidates, and keeps the top 4. | `src/hybrid_rag/reranker.py` |
-| **6. Generate** | The passages are numbered `[1]…[4]` in the prompt, and the LLM must answer only from them and cite the numbers. | `src/hybrid_rag/generator.py` |
+| **6. Generate** | With an API model (`--llm openai`), the passages are numbered `[1]…[4]` in the prompt, and the LLM must answer only from them and cite the numbers. The small local flan-t5 model can't follow a citation instruction, so it gets a plain grounded prompt. A citation pointing to the passage that best matches its answer is then added. | `src/hybrid_rag/generator.py` |
 
 `src/hybrid_rag/pipeline.py` wires the stages together. It records the rank each passage got at every stage, which `query.py --explain` prints.
 
@@ -168,14 +168,33 @@ This runs the 21 labelled questions in `eval/questions.json` through all four mo
 - **Hit@3:** the share where a correct passage is in the top 3
 - **MRR@5:** the mean reciprocal rank of the first correct passage
 
-The table is printed and saved to `eval/results.md`. Paste your results here after running it:
+The table is printed and saved to `eval/results.md`.
+
+### Results
+
+Measured on a Windows laptop (CPU only), with the default models:
 
 | Mode | Hit@1 | Hit@3 | MRR@5 |
 |---|---|---|---|
-| bm25 | | | |
-| dense | | | |
-| hybrid | | | |
-| hybrid_rerank | | | |
+| bm25 | 0.86 | 0.90 | 0.893 |
+| dense | 0.95 | 0.95 | 0.964 |
+| hybrid (RRF) | 0.90 | **1.00** | 0.944 |
+| **hybrid_rerank** | **0.95** | **1.00** | **0.976** |
+
+What the numbers show:
+- **BM25 alone** misses paraphrased questions, such as "What happens if the remote controller loses connection?" when the manual says "signal is lost". It also misses "Do I need to register this drone?".
+- **Dense alone** has a good top-1 hit rate. But it puts error codes low in the ranking: for "What does error E-104 mean?", the correct row was only 5th in dense search, while BM25 ranked it 1st.
+- **Fusion (RRF)** gets a correct passage into the top 3 for every question (Hit@3 = 1.00). Its top-1 rate is lower than dense alone, because rank fusion averages the two lists.
+- **The reranker** reorders the fused candidates and gives the best overall results: it ties dense on Hit@1 and has the highest MRR. For "My drone shows E-306…", it moved the correct passage to #1, after BM25 had ranked it #2 and dense #3.
+
+Example `demo.py` retrieval traces (rank of the top passage at each stage):
+
+| Question | BM25 | Dense | RRF | Rerank | Top source |
+|---|---|---|---|---|---|
+| What does error E-104 mean? | #1 | #5 | #3 | **#1** | 04_troubleshooting > error-code table |
+| My drone shows E-306, what should I do? | #2 | #3 | #2 | **#1** | 04_troubleshooting > error-code table |
+| Can I take the batteries on a plane? | #2 | #1 | #1 | **#1** | 03_battery > Air travel |
+| Is obstacle avoidance active when flying at top speed? | #1 | #1 | #1 | **#1** | 02_flight_modes > Flight modes |
 
 ### Options
 

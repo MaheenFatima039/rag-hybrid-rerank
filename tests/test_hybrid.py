@@ -91,3 +91,12 @@ def test_prompt_numbers_passages():
     chunks = chunk_documents(load_documents(DATA))[:2]
     prompt = build_prompt("q?", chunks)
     assert "[1]" in prompt and "[2]" in prompt and "Cite" in prompt
+
+
+def test_add_citation_points_to_matching_passage():
+    from hybrid_rag.generator import add_citation
+    chunks = chunk_documents(load_documents(DATA))
+    battery = [c for c in chunks if "Air travel" in c.text][0]
+    other = [c for c in chunks if "Gimbal" in c.text][0]
+    assert add_citation("Yes, in carry-on luggage, not checked luggage", [other, battery]).endswith("[2]")
+    assert add_citation("I don't know based on the manual.", [other]) == "I don't know based on the manual."

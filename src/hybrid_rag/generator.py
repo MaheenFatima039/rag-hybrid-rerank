@@ -23,10 +23,41 @@ Question: {question}
 Answer:"""
 
 
-def build_prompt(question: str, chunks: list[Chunk]) -> str:
-    context = "\n\n".join(f"[{i}] ({c.metadata['source']} - {c.metadata.get('section') or c.metadata['title']})\n{c.text}"
-                          for i, c in enumerate(chunks, start=1))
-    return PROMPT.format(context=context, question=question)
+# Small seq2seq models such as flan-t5 cannot follow a citation instruction (they answer
+# with just "[1]"), so for them we ask for a plain answer and add the citation afterwards.
+SIMPLE_PROMPT = """Answer the question about the AeroLens X200 drone using only the context.
+If the answer is not in the context, say "I don't know based on the manual."
+
+Context:
+{context}
+
+Question: {question}
+Answer:"""
+
+
+def _clean(text: str) -> str:
+    return text.replace("**", "")
+
+
+def build_prompt(question: str, chunks: list[Chunk], cite: bool = True) -> str:
+    if cite:
+        context = "\n\n".join(f"[{i}] ({c.metadata['source']} - {c.metadata.get('section') or c.metadata['title']})\n{_clean(c.text)}"
+                              for i, c in enumerate(chunks, start=1))
+        return PROMPT.format(context=context, question=question)
+    context = "\n\n".join(_clean(c.text) for c in chunks)
+    return SIMPLE_PROMPT.format(context=context, question=question)
+
+
+def add_citation(answer: str, chunks: list[Chunk]) -> str:
+    """Append [n] for the passage that shares the most words with the answer."""
+    from .bm25 import tokenize
+
+    words = set(tokenize(answer))
+    if not words or "don't know" in answer.lower():
+        return answer
+    overlaps = [len(words & set(tokenize(c.text))) for c in chunks]
+    best = max(range(len(chunks)), key=lambda i: overlaps[i])
+    return f"{answer} [{best + 1}]" if overlaps[best] else answer
 
 
 class Generator:
@@ -54,11 +85,13 @@ class Generator:
             return "I don't know based on the manual."
         if self.backend == "none":
             return f"{chunks[0].text} [1]"
-        prompt = build_prompt(question, chunks)
         if self.backend == "hf":
+            prompt = build_prompt(question, chunks, cite=False)
             inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024)
             out = self.model.generate(**inputs, max_new_tokens=160, num_beams=1)
-            return self.tokenizer.decode(out[0], skip_special_tokens=True).strip()
+            answer = _clean(self.tokenizer.decode(out[0], skip_special_tokens=True).strip())
+            return add_citation(answer, chunks)
+        prompt = build_prompt(question, chunks)
         resp = self.client.chat.completions.create(model=self.model_name, temperature=0,
                                                    messages=[{"role": "user", "content": prompt}])
         return resp.choices[0].message.content.strip()
