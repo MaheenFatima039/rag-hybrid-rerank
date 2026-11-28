@@ -196,6 +196,18 @@ Example `demo.py` retrieval traces (rank of the top passage at each stage):
 | Can I take the batteries on a plane? | #2 | #1 | #1 | **#1** | 03_battery > Air travel |
 | Is obstacle avoidance active when flying at top speed? | #1 | #1 | #1 | **#1** | 02_flight_modes > Flight modes |
 
+Generated answers from the same run (local `flan-t5-base`, about 1–3 seconds per question on CPU):
+
+| Question | Answer |
+|---|---|
+| What does error E-104 mean? | Inertial measurement unit data is abnormal, often after a hard landing or a big temperature change [1] |
+| Is obstacle avoidance active when flying at top speed? | Obstacle sensing is disabled in Sport mode. [1] |
+| How many replacements does AeroCare Refresh include? | up to 2 replacements in 12 months for a service fee per replacement [1] |
+| Can I take the batteries on a plane? | Yes |
+| My drone shows E-306, what should I do? | I don't know based on the manual. ⚠️ |
+
+⚠️ For E-306, retrieval worked: the reranker put the correct error-code row first. The small generator still failed to read the answer out of the Markdown table row. This is a generation limitation, not a retrieval one. A larger model (`--llm openai`), or turning table rows into sentences during chunking, would fix it.
+
 ### Options
 
 | Script | Flag | Default | Meaning |
