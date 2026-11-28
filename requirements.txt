@@ -1,0 +1,8 @@
+numpy>=1.26
+sentence-transformers>=3.0   # embeddings + cross-encoder reranker
+transformers>=4.44
+torch>=2.2
+sentencepiece>=0.2
+pypdf>=4.0
+openai>=1.40      # optional: only needed for --llm openai
+pytest>=8.0       # optional: only needed to run the tests

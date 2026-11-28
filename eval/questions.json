@@ -1,0 +1,23 @@
+[
+  {"question": "What does error E-104 mean?", "sources": ["04_troubleshooting_error_codes.md"]},
+  {"question": "My drone shows E-306, what should I do?", "sources": ["04_troubleshooting_error_codes.md"]},
+  {"question": "The gimbal is not moving and the app says overload", "sources": ["04_troubleshooting_error_codes.md"]},
+  {"question": "How do I fix a weak satellite signal before takeoff?", "sources": ["04_troubleshooting_error_codes.md"]},
+  {"question": "How long does it take to fully charge one battery?", "sources": ["03_battery.md"]},
+  {"question": "Can I bring the batteries with me on a plane?", "sources": ["03_battery.md"]},
+  {"question": "What charge level should a battery be kept at for long storage?", "sources": ["03_battery.md"]},
+  {"question": "Why won't my battery charge when it is freezing outside?", "sources": ["03_battery.md", "04_troubleshooting_error_codes.md"]},
+  {"question": "Is obstacle avoidance still active when flying at top speed?", "sources": ["02_flight_modes.md"]},
+  {"question": "What happens if the remote controller loses connection with the drone?", "sources": ["02_flight_modes.md"]},
+  {"question": "Which automated features can follow a person who is moving?", "sources": ["02_flight_modes.md"]},
+  {"question": "What is the default return-to-home altitude?", "sources": ["02_flight_modes.md"]},
+  {"question": "What is the highest frame rate for 4K video?", "sources": ["01_specifications.md"]},
+  {"question": "What is the transmission range in Europe?", "sources": ["01_specifications.md"]},
+  {"question": "How long does the RC-N2 controller battery last?", "sources": ["01_specifications.md"]},
+  {"question": "How much battery do the drone and controller need before a firmware update?", "sources": ["05_maintenance_firmware.md"]},
+  {"question": "How often should the propellers be replaced?", "sources": ["05_maintenance_firmware.md"]},
+  {"question": "What should I check before every flight?", "sources": ["05_maintenance_firmware.md"]},
+  {"question": "How many replacements does AeroCare Refresh include?", "sources": ["06_warranty_regulations.md"]},
+  {"question": "Does the warranty cover crash damage?", "sources": ["06_warranty_regulations.md"]},
+  {"question": "Do I need to register this drone?", "sources": ["06_warranty_regulations.md"]}
+]

@@ -1,0 +1,228 @@
+# Hybrid RAG: BM25 + Dense Retrieval + Cross-Encoder Reranking
+
+An **advanced Retrieval-Augmented Generation** system that answers questions about a drone user manual. It combines **keyword search (BM25)** with **semantic vector search**, merges the two rankings with **Reciprocal Rank Fusion**, re-scores the best candidates with a **cross-encoder reranker**, and produces answers with **numbered citations**.
+
+This repository is implementation **2 of 2** for the RAG assignment. Implementation 1, *Basic Vector RAG* ([rag-basic-vector](https://github.com/MaheenFatima039/rag-basic-vector)), is a separate repository that uses dense retrieval only.
+
+---
+
+## Why hybrid retrieval?
+
+Each kind of search has different blind spots:
+
+| Query | Dense (embeddings) | Sparse (BM25 keywords) |
+|---|---|---|
+| "What does error **E-104** mean?" | ✗ Embeddings treat codes like E-104, E-117 and E-203 as near-identical | ✓ Exact token match on `e-104` |
+| "Can I bring the batteries **on a plane**?" | ✓ Understands that *plane* ≈ *air travel* | ✗ The manual never says "plane" |
+
+Hybrid retrieval runs both searches and fuses the results, so it handles both kinds of question. A cross-encoder then reads each question–passage pair together and picks the passages that actually answer the question.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Indexing["Indexing (ingest.py)"]
+        D[Documents .md/.txt/.pdf] --> C[Section-aware chunker<br/>splits at headings,<br/>repeats table headers]
+        C --> E[Embeddings<br/>all-MiniLM-L6-v2]
+        C --> B[BM25 statistics<br/>term & document frequencies]
+    end
+    subgraph Query["Query (query.py)"]
+        Q[Question] --> S1[BM25 search<br/>top 20]
+        Q --> S2[Dense cosine search<br/>top 20]
+        S1 --> F[Reciprocal Rank Fusion<br/>score = Σ 1/(60 + rank)]
+        S2 --> F
+        F --> R[Cross-encoder reranker<br/>ms-marco-MiniLM-L-6-v2]
+        R --> K[Top 4 passages<br/>numbered 1..4]
+        K --> G[LLM with citation prompt]
+        G --> A["Answer with [1] [2] citations + sources"]
+    end
+    E -.-> S2
+    B -.-> S1
+```
+
+### Pipeline stages
+
+| Stage | Technique | File |
+|---|---|---|
+| **1. Load** | Reads `.md`, `.txt` and `.pdf` files with their metadata. | `src/hybrid_rag/loader.py` |
+| **2. Chunk** | *Structure-aware* chunking: it splits at Markdown headings, so a chunk never mixes two sections, and each chunk is prefixed with `Document > Section`. Long sections are packed line by line up to about 600 characters, with one line of overlap. **Table headers are repeated** in every chunk, so each error-code row keeps its column names. | `src/hybrid_rag/chunker.py` |
+| **3a. Sparse index** | **Okapi BM25** written from scratch (k1 = 1.5, b = 0.75). The tokenizer keeps identifiers such as `e-104` and `rc-n2` as single tokens. | `src/hybrid_rag/bm25.py` |
+| **3b. Dense index** | Sentence-Transformers embeddings (normalised), searched by cosine similarity. | `src/hybrid_rag/dense.py` |
+| **4. Fusion** | **Reciprocal Rank Fusion**: `RRF(d) = Σ 1/(k + rank)` with k = 60. It merges the rankings without calibrating their very different score scales. | `src/hybrid_rag/fusion.py` |
+| **5. Rerank** | **Cross-encoder** `cross-encoder/ms-marco-MiniLM-L-6-v2` scores each (question, passage) pair jointly for the top 20 fused candidates, and keeps the top 4. | `src/hybrid_rag/reranker.py` |
+| **6. Generate** | The passages are numbered `[1]…[4]` in the prompt, and the LLM must answer only from them and cite the numbers. | `src/hybrid_rag/generator.py` |
+
+`src/hybrid_rag/pipeline.py` wires the stages together. It records the rank each passage got at every stage, which `query.py --explain` prints.
+
+## Document collection
+
+`data/manuals/` holds a six-chapter user manual for the **AeroLens X200**, a **fictional** camera drone written as sample data for this project. It deliberately mixes:
+- exact identifiers (error codes `E-101`…`E-620`, model numbers `RC-N2` and `AL-X200`), where keyword search matters
+- descriptive prose (flight modes, battery care, warranty terms), where semantic search matters
+- tables and numeric specifications
+
+| File | Contents |
+|---|---|
+| `01_specifications.md` | Aircraft, camera, transmission, controller specs |
+| `02_flight_modes.md` | Cine/Normal/Sport, Return-to-Home, intelligent features |
+| `03_battery.md` | Charging, storage, cold weather, air travel |
+| `04_troubleshooting_error_codes.md` | Error-code table and common problems |
+| `05_maintenance_firmware.md` | Pre-flight checks, propellers, firmware updates |
+| `06_warranty_regulations.md` | Warranty, AeroCare Refresh, flight regulations |
+
+To use your own documents, run `python ingest.py --data-dir your_folder`.
+
+## Project structure
+
+```
+rag-hybrid-rerank/
+├── data/manuals/           # document collection
+├── eval/questions.json     # 21 labelled questions for evaluation
+├── src/hybrid_rag/
+│   ├── loader.py           # load documents
+│   ├── chunker.py          # section-aware chunking
+│   ├── bm25.py             # sparse retrieval (from scratch)
+│   ├── dense.py            # embeddings + cosine search
+│   ├── fusion.py           # reciprocal rank fusion
+│   ├── reranker.py         # cross-encoder reranking
+│   ├── generator.py        # citation prompt + LLM back-ends
+│   └── pipeline.py         # ingest(), HybridRAG.retrieve()/ask()
+├── tests/test_hybrid.py    # offline tests (no downloads)
+├── ingest.py               # CLI: build index
+├── query.py                # CLI: ask questions
+├── evaluate.py             # CLI: compare retrieval modes
+└── requirements.txt
+```
+
+## Setup
+
+You need **Python 3.10–3.12**. The first run downloads the embedding model, the reranker and flan-t5-base, about 1 GB in total, and after that everything works offline on CPU.
+
+```bash
+git clone https://github.com/MaheenFatima039/rag-hybrid-rerank.git
+cd rag-hybrid-rerank
+
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS / Linux:
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+### Dependencies
+
+| Package | Purpose |
+|---|---|
+| `sentence-transformers` | Bi-encoder embeddings **and** the cross-encoder reranker |
+| `transformers`, `torch`, `sentencepiece` | Local generator model (google/flan-t5-base) |
+| `numpy` | Vector search and maths |
+| `pypdf` | PDF loading |
+| `openai` *(optional)* | Any OpenAI-compatible LLM API, including local Ollama |
+| `pytest` *(optional)* | Tests |
+
+BM25 and Reciprocal Rank Fusion are implemented in this repository, so they need no extra packages.
+
+## Running it
+
+**1. Build the index**
+
+```bash
+python ingest.py
+```
+```
+Loaded 6 documents -> N section-aware chunks -> 384-dim vectors + BM25 index
+```
+
+**2. Ask questions**
+
+```bash
+python query.py "What does error E-104 mean?"
+python query.py "Can I take the batteries on a plane?" --explain
+python query.py            # interactive mode
+```
+
+With `--explain`, the output shows where each passage ranked at every stage:
+
+```
+Q: Can I take the batteries on a plane?
+A: <generated answer citing [1]>
+
+Sources (mode = hybrid_rerank):
+      BM25  Dense  RRF  Rerank  Source
+  [1]  #..   #..    #..  #1      03_battery.md > Air travel
+  ...
+```
+
+**3. Compare retrieval strategies**
+
+```bash
+python evaluate.py
+```
+
+This runs the 21 labelled questions in `eval/questions.json` through all four modes and reports:
+- **Hit@1:** the share of questions where the top passage comes from the correct document
+- **Hit@3:** the share where a correct passage is in the top 3
+- **MRR@5:** the mean reciprocal rank of the first correct passage
+
+The table is printed and saved to `eval/results.md`. Paste your results here after running it:
+
+| Mode | Hit@1 | Hit@3 | MRR@5 |
+|---|---|---|---|
+| bm25 | | | |
+| dense | | | |
+| hybrid | | | |
+| hybrid_rerank | | | |
+
+### Options
+
+| Script | Flag | Default | Meaning |
+|---|---|---|---|
+| `query.py` | `--mode` | `hybrid_rerank` | `bm25`, `dense`, `hybrid` (RRF only) or `hybrid_rerank` |
+| | `--top-k` | 4 | Passages given to the LLM |
+| | `--candidates` | 20 | Candidates from each retriever, and passed to the reranker |
+| | `--llm` | `hf` | `hf` (local flan-t5), `openai` (any compatible API) or `none` (retrieval only) |
+| | `--explain` / `--show-context` | off | Show per-stage ranks / the passage text |
+| `ingest.py` | `--max-chars`, `--overlap-lines` | 600, 1 | Chunking parameters |
+
+### Choosing the language model
+
+| Option | How |
+|---|---|
+| Local, free *(default)* | `python query.py "..."` uses `google/flan-t5-base`. Try `--llm-model google/flan-t5-large` for better answers |
+| OpenAI | `set LLM_API_KEY=sk-...`, then `--llm openai` (default model `gpt-4o-mini`) |
+| Ollama (local) | `set LLM_BASE_URL=http://localhost:11434/v1` and `set LLM_MODEL=llama3.2`, then `--llm openai` |
+| Retrieval only | `--llm none` |
+
+On macOS/Linux, use `export` instead of `set`.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+The tests use stand-in models, so they need no downloads. They check:
+- the tokenizer keeps error codes as single tokens
+- BM25 ranks exact matches first
+- the RRF formula is correct
+- table headers are repeated across chunks
+- all four retrieval modes work and record their per-stage ranks
+- the evaluation metrics are valid
+
+## Comparison with implementation 1 (Basic Vector RAG)
+
+| | Basic Vector RAG | Hybrid RAG (this repo) |
+|---|---|---|
+| Chunking | Fixed-size recursive, character overlap | Section-aware, table headers repeated |
+| Retrieval | Dense only (FAISS) | BM25 + dense, fused with RRF |
+| Second stage | None | Cross-encoder reranking |
+| Answers | Plain answer + sources | Numbered citations [1] [2] + sources |
+| Evaluation | Example questions | Labelled set with Hit@k / MRR across 4 modes |
+| Best at | Paraphrased, conceptual questions | Mixed queries with codes, names and numbers |
+| Cost | Faster, fewer models | Extra reranker pass (~20 pairs per query) |
+
+## License
+
+MIT
