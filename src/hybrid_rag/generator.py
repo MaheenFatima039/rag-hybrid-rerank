@@ -57,7 +57,7 @@ class Generator:
         prompt = build_prompt(question, chunks)
         if self.backend == "hf":
             inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024)
-            out = self.model.generate(**inputs, max_new_tokens=160, num_beams=4)
+            out = self.model.generate(**inputs, max_new_tokens=160, num_beams=1)
             return self.tokenizer.decode(out[0], skip_special_tokens=True).strip()
         resp = self.client.chat.completions.create(model=self.model_name, temperature=0,
                                                    messages=[{"role": "user", "content": prompt}])

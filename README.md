@@ -90,6 +90,7 @@ rag-hybrid-rerank/
 ├── tests/test_hybrid.py    # offline tests (no downloads)
 ├── ingest.py               # CLI: build index
 ├── query.py                # CLI: ask questions
+├── demo.py                 # run example questions in one go
 ├── evaluate.py             # CLI: compare retrieval modes
 └── requirements.txt
 ```
@@ -141,6 +142,7 @@ Loaded 6 documents -> N section-aware chunks -> 384-dim vectors + BM25 index
 python query.py "What does error E-104 mean?"
 python query.py "Can I take the batteries on a plane?" --explain
 python query.py            # interactive mode
+python demo.py             # runs 5 example questions in one go, with per-stage ranks
 ```
 
 With `--explain`, the output shows where each passage ranked at every stage:
