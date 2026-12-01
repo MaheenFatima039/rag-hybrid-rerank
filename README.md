@@ -6,6 +6,44 @@ This repository is implementation **2 of 2** for the RAG assignment. Implementat
 
 ---
 
+## ▶️ Run it as an app
+
+![Hybrid RAG app demo](docs/app_demo.gif)
+
+*Screen recording of the app answering with a Groq-hosted LLM. Every answer shows how BM25, dense search, Reciprocal Rank Fusion and the cross-encoder reranker each ranked the passages.*
+
+| Answer + per-stage ranking | Reranker lifts the right passage to #1 (E-306) |
+|---|---|
+| ![AeroCare answer](docs/app_aerocare.png) | ![Stage ranks for E-306](docs/app_stage_ranks.png) |
+
+The app has three tabs:
+- **Ask:** chat with the manual.
+- **Compare retrieval modes:** one question through BM25, dense, hybrid and hybrid + rerank side by side.
+- **Evaluation:** run the 21-question benchmark from the browser.
+
+### Start the app
+
+**1. Install** (once):
+```bash
+pip install -r requirements.txt
+```
+
+**2. Add your Groq key** (once). Copy `.env.example` to a new file named `.env` and paste your free key from [console.groq.com/keys](https://console.groq.com/keys):
+```
+GROQ_API_KEY=gsk_your_key_here
+```
+`.env` is git-ignored, so the key never goes to GitHub. You can also paste the key in the app's sidebar instead.
+
+**3. Open the app**, using any of these:
+- **Windows:** double-click **`run_app.bat`**
+- **Any OS:** `python app.py`
+- or `streamlit run app.py`
+
+The app opens in your browser at http://localhost:8501. In the sidebar, choose a Groq model; `llama-3.3-70b-versatile` gives the best answers. To run without a key, choose the local flan-t5 model or Retrieval only.
+
+
+---
+
 ## Why hybrid retrieval?
 
 Each kind of search has different blind spots:
@@ -90,6 +128,9 @@ rag-hybrid-rerank/
 ├── tests/test_hybrid.py    # offline tests (no downloads)
 ├── ingest.py               # CLI: build index
 ├── app.py                  # Streamlit web app (Groq / local LLM)
+├── run_app.bat / run_app.sh # double-click launchers for the app
+├── .env.example            # template for your GROQ_API_KEY
+├── docs/                   # screenshots and demo GIF
 ├── query.py                # CLI: ask questions
 ├── demo.py                 # run example questions in one go
 ├── evaluate.py             # CLI: compare retrieval modes
@@ -233,28 +274,12 @@ Generated answers from the same run (local `flan-t5-base`, about 1–3 seconds p
 
 On macOS/Linux, use `export` instead of `set`.
 
-## Web app (Streamlit + Groq)
+## Web app details
 
-There's also a browser interface for chatting with the drone manual:
-
-```bash
-pip install -r requirements.txt     # includes streamlit and openai
-streamlit run app.py
-```
-
-It opens at http://localhost:8501. In the sidebar:
-- **Answer model:** **Groq** (cloud), **flan-t5** (local, no key), or **Retrieval only**. Groq is the best quality and needs a free API key from [console.groq.com/keys](https://console.groq.com/keys).
-- **Groq key:** paste it in the sidebar. The app then loads Groq's current model list (default `llama-3.3-70b-versatile`). The key stays in your browser session and is never saved.
-- **Settings:** the number of retrieved passages, and the retrieval mode.
-
-The app has three tabs:
-- **Ask:** chat with the manual. Each answer comes with a table of how BM25, dense search, RRF and the reranker ranked every passage.
-- **Compare retrieval modes:** one question through all four modes side by side.
-- **Evaluation:** run `evaluate.py` from the browser and see the metrics as a table and chart.
-
-To avoid pasting the key every time, set it before launching: `set GROQ_API_KEY=gsk_...` on Windows, or `export GROQ_API_KEY=gsk_...` on macOS/Linux.
-
-Groq also works from the command line: `python query.py "your question" --llm groq`.
+The app is described [at the top of this README](#️-run-it-as-an-app). A few more details:
+- It reads `GROQ_API_KEY` from `.env` or the environment. You can also paste the key in the sidebar; it stays in your browser session and is never saved.
+- After you enter a key, the model list loads live from Groq, so new Groq models show up automatically.
+- `python query.py "your question" --llm groq` uses Groq from the command line too.
 
 ## Tests
 

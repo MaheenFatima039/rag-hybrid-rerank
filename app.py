@@ -1,9 +1,11 @@
 """Streamlit web app for the Hybrid RAG (BM25 + dense -> RRF -> cross-encoder rerank).
 
-Run:
+Run (any of these opens the app in your browser):
+    python app.py
     streamlit run app.py
+    double-click run_app.bat (Windows)
 
-Paste a Groq API key in the sidebar (free at https://console.groq.com/keys) for
+Put your Groq API key in a .env file (see .env.example) or paste it in the sidebar (free at https://console.groq.com/keys) for
 cited answers from Llama, or use the local flan-t5 model with no key.
 """
 import json
@@ -12,10 +14,39 @@ import sys
 import time
 from pathlib import Path
 
-import pandas as pd
-import streamlit as st
+
+# ---------- run as an app: `python app.py` starts the Streamlit server and opens the browser ----------
+def _inside_streamlit() -> bool:
+    try:
+        from streamlit import runtime
+        return runtime.exists()
+    except Exception:
+        return False
+
+
+if __name__ == "__main__" and not _inside_streamlit():
+    import subprocess
+
+    sys.exit(subprocess.call([sys.executable, "-m", "streamlit", "run", str(Path(__file__).resolve()), *sys.argv[1:]]))
+
+
+def _load_env_file(path: Path) -> None:
+    """Read KEY=VALUE lines from .env (e.g. GROQ_API_KEY) so the key doesn't have to be pasted every time."""
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                if value.strip():
+                    os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
 
 ROOT = Path(__file__).parent
+_load_env_file(ROOT / ".env")
+
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
@@ -85,6 +116,8 @@ with st.sidebar:
     if backend == "groq":
         api_key = st.text_input("Groq API key", value=os.getenv("GROQ_API_KEY", ""), type="password",
                                 help="Free key from console.groq.com/keys. It stays in this browser session only.")
+        if api_key and api_key == os.getenv("GROQ_API_KEY"):
+            st.caption("✅ Key loaded from .env")
         if api_key:
             try:
                 model = st.selectbox("Groq model", groq_models(api_key))
