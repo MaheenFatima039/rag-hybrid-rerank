@@ -4,5 +4,6 @@ transformers>=4.44
 torch>=2.2
 sentencepiece>=0.2
 pypdf>=4.0
-openai>=1.40      # optional: only needed for --llm openai
+openai>=1.40      # for --llm groq / openai and the web app
+streamlit>=1.40   # web app (streamlit run app.py)
 pytest>=8.0       # optional: only needed to run the tests

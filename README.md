@@ -89,6 +89,7 @@ rag-hybrid-rerank/
 │   └── pipeline.py         # ingest(), HybridRAG.retrieve()/ask()
 ├── tests/test_hybrid.py    # offline tests (no downloads)
 ├── ingest.py               # CLI: build index
+├── app.py                  # Streamlit web app (Groq / local LLM)
 ├── query.py                # CLI: ask questions
 ├── demo.py                 # run example questions in one go
 ├── evaluate.py             # CLI: compare retrieval modes
@@ -120,7 +121,8 @@ pip install -r requirements.txt
 | `transformers`, `torch`, `sentencepiece` | Local generator model (google/flan-t5-base) |
 | `numpy` | Vector search and maths |
 | `pypdf` | PDF loading |
-| `openai` *(optional)* | Any OpenAI-compatible LLM API, including local Ollama |
+| `openai` | Groq and other OpenAI-compatible LLM APIs, including local Ollama |
+| `streamlit` | The web app (`app.py`) |
 | `pytest` *(optional)* | Tests |
 
 BM25 and Reciprocal Rank Fusion are implemented in this repository, so they need no extra packages.
@@ -225,10 +227,34 @@ Generated answers from the same run (local `flan-t5-base`, about 1–3 seconds p
 |---|---|
 | Local, free *(default)* | `python query.py "..."` uses `google/flan-t5-base`. Try `--llm-model google/flan-t5-large` for better answers |
 | OpenAI | `set LLM_API_KEY=sk-...`, then `--llm openai` (default model `gpt-4o-mini`) |
+| Groq (free key) | `set GROQ_API_KEY=gsk_...`, then `--llm groq` (default `llama-3.3-70b-versatile`) |
 | Ollama (local) | `set LLM_BASE_URL=http://localhost:11434/v1` and `set LLM_MODEL=llama3.2`, then `--llm openai` |
 | Retrieval only | `--llm none` |
 
 On macOS/Linux, use `export` instead of `set`.
+
+## Web app (Streamlit + Groq)
+
+There's also a browser interface for chatting with the drone manual:
+
+```bash
+pip install -r requirements.txt     # includes streamlit and openai
+streamlit run app.py
+```
+
+It opens at http://localhost:8501. In the sidebar:
+- **Answer model:** **Groq** (cloud), **flan-t5** (local, no key), or **Retrieval only**. Groq is the best quality and needs a free API key from [console.groq.com/keys](https://console.groq.com/keys).
+- **Groq key:** paste it in the sidebar. The app then loads Groq's current model list (default `llama-3.3-70b-versatile`). The key stays in your browser session and is never saved.
+- **Settings:** the number of retrieved passages, and the retrieval mode.
+
+The app has three tabs:
+- **Ask:** chat with the manual. Each answer comes with a table of how BM25, dense search, RRF and the reranker ranked every passage.
+- **Compare retrieval modes:** one question through all four modes side by side.
+- **Evaluation:** run `evaluate.py` from the browser and see the metrics as a table and chart.
+
+To avoid pasting the key every time, set it before launching: `set GROQ_API_KEY=gsk_...` on Windows, or `export GROQ_API_KEY=gsk_...` on macOS/Linux.
+
+Groq also works from the command line: `python query.py "your question" --llm groq`.
 
 ## Tests
 

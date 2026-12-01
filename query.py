@@ -46,7 +46,7 @@ def main() -> None:
     p.add_argument("--top-k", type=int, default=4)
     p.add_argument("--candidates", type=int, default=20, help="candidates passed from fusion to the reranker")
     p.add_argument("--rerank-model", default=DEFAULT_RERANK_MODEL)
-    p.add_argument("--llm", choices=["hf", "openai", "none"], default="hf")
+    p.add_argument("--llm", choices=["hf", "groq", "openai", "none"], default="hf")
     p.add_argument("--llm-model", default=None)
     p.add_argument("--explain", action="store_true", help="show per-stage ranks")
     p.add_argument("--show-context", action="store_true")

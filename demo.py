@@ -33,7 +33,7 @@ def rank(stage):
 def main() -> None:
     p = argparse.ArgumentParser(description="Run example questions through the hybrid RAG pipeline")
     p.add_argument("--index-dir", default="index")
-    p.add_argument("--llm", choices=["hf", "openai", "none"], default="hf")
+    p.add_argument("--llm", choices=["hf", "groq", "openai", "none"], default="hf")
     a = p.parse_args()
 
     t0 = time.time()
